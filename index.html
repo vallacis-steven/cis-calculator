@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Pipeline Cost Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Custom range slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            margin-top: -6px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 text-gray-800 flex justify-center items-start">
+
+    <div class="max-w-5xl w-full grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <!-- Header -->
+        <div class="md:col-span-3">
+            <h1 class="text-2xl font-bold text-gray-900">AI Pipeline Cost Calculator</h1>
+            <p class="text-gray-500 mt-1">Estimate monthly AI infrastructure costs based on user volume and Stage 3 (LLM) trigger rates.</p>
+        </div>
+
+        <!-- Input Section -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 col-span-1 space-y-6">
+            <h2 class="text-lg font-semibold border-b pb-2">Volume Inputs</h2>
+            
+            <!-- Basic Users -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Contractor Basic Users</label>
+                <p class="text-xs text-gray-400 mb-2">~100 invoices/month each</p>
+                <input type="number" id="basicUsers" value="50" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- Pro Users -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Contractor Pro Users</label>
+                <p class="text-xs text-gray-400 mb-2">~300 invoices/month each</p>
+                <input type="number" id="proUsers" value="20" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <h2 class="text-lg font-semibold border-b pb-2 pt-4">Pipeline Metrics</h2>
+
+            <!-- Trigger Rate -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">
+                    Stage 3 Trigger Rate: <span id="triggerRateDisplay" class="font-bold text-blue-600">15%</span>
+                </label>
+                <p class="text-xs text-gray-400 mb-2">% of invoices requiring expensive LLM review</p>
+                <input type="range" id="triggerRate" value="15" min="0" max="100" class="w-full mt-2">
+            </div>
+
+            <!-- Stage 2 Cost -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Stage 2 Extraction Cost ($)</label>
+                <input type="number" id="stage2Cost" value="0.05" step="0.01" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- Stage 3 Cost -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Stage 3 LLM Cost ($)</label>
+                <input type="number" id="stage3Cost" value="0.30" step="0.01" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+        </div>
+
+        <!-- Output Dashboard -->
+        <div class="col-span-1 md:col-span-2 space-y-6">
+            
+            <!-- Key Metrics Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 flex flex-col justify-center items-center text-center">
+                    <span class="text-sm font-medium text-gray-500 uppercase tracking-wider">Total Monthly Invoices</span>
+                    <span id="totalInvoicesOut" class="text-4xl font-bold text-gray-900 mt-2">0</span>
+                </div>
+                <div class="bg-blue-600 rounded-2xl shadow-sm border border-blue-700 p-6 flex flex-col justify-center items-center text-center">
+                    <span class="text-sm font-medium text-blue-100 uppercase tracking-wider">Total Monthly AI Cost</span>
+                    <span id="totalCostOut" class="text-4xl font-bold text-white mt-2">$0.00</span>
+                </div>
+            </div>
+
+            <!-- Visual Breakdown -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+                <h3 class="text-lg font-semibold mb-4">Cost Breakdown by Stage</h3>
+                
+                <div class="space-y-6">
+                    <!-- Stage 2 Bar -->
+                    <div>
+                        <div class="flex justify-between items-end mb-1">
+                            <span class="text-sm font-medium text-gray-700">Stage 2 (Extraction)</span>
+                            <span id="stage2CostOut" class="text-sm font-bold text-gray-900">$0.00</span>
+                        </div>
+                        <div class="w-full bg-gray-100 rounded-full h-3 relative">
+                            <div id="stage2Bar" class="bg-indigo-500 h-3 rounded-full transition-all duration-300 ease-in-out" style="width: 50%"></div>
+                        </div>
+                        <p id="stage2VolumeOut" class="text-xs text-gray-400 mt-1">Processed: 0 invoices</p>
+                    </div>
+
+                    <!-- Stage 3 Bar -->
+                    <div>
+                        <div class="flex justify-between items-end mb-1">
+                            <span class="text-sm font-medium text-gray-700">Stage 3 (LLM Reasoning)</span>
+                            <span id="stage3CostOut" class="text-sm font-bold text-gray-900">$0.00</span>
+                        </div>
+                        <div class="w-full bg-gray-100 rounded-full h-3 relative">
+                            <div id="stage3Bar" class="bg-rose-500 h-3 rounded-full transition-all duration-300 ease-in-out" style="width: 50%"></div>
+                        </div>
+                        <p id="stage3VolumeOut" class="text-xs text-gray-400 mt-1">Processed: 0 invoices</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Context Box -->
+            <div class="bg-amber-50 rounded-2xl border border-amber-200 p-5">
+                <div class="flex">
+                    <svg class="h-5 w-5 text-amber-400 mr-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                    </svg>
+                    <h4 class="text-sm font-bold text-amber-800">Architecture Note</h4>
+                </div>
+                <p class="mt-2 text-sm text-amber-700">
+                    By heavily relying on Stage 2 standard extraction and reserving Stage 3 LLM operations strictly for anomalies, this tiered pipeline defends against API cost-abuse and prevents unit economics from collapsing at scale.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const inputs = {
+            basicUsers: document.getElementById('basicUsers'),
+            proUsers: document.getElementById('proUsers'),
+            triggerRate: document.getElementById('triggerRate'),
+            stage2Cost: document.getElementById('stage2Cost'),
+            stage3Cost: document.getElementById('stage3Cost')
+        };
+
+        const outputs = {
+            triggerRateDisplay: document.getElementById('triggerRateDisplay'),
+            totalInvoices: document.getElementById('totalInvoicesOut'),
+            totalCost: document.getElementById('totalCostOut'),
+            stage2Cost: document.getElementById('stage2CostOut'),
+            stage2Volume: document.getElementById('stage2VolumeOut'),
+            stage2Bar: document.getElementById('stage2Bar'),
+            stage3Cost: document.getElementById('stage3CostOut'),
+            stage3Volume: document.getElementById('stage3VolumeOut'),
+            stage3Bar: document.getElementById('stage3Bar')
+        };
+
+        // Format Currency
+        const formatMoney = (amount) => {
+            return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+        };
+
+        // Format Numbers
+        const formatNum = (num) => {
+            return new Intl.NumberFormat('en-US').format(Math.round(num));
+        };
+
+        // Main Calculation Function
+        const calculateCosts = () => {
+            // Get values
+            const basic = parseFloat(inputs.basicUsers.value) || 0;
+            const pro = parseFloat(inputs.proUsers.value) || 0;
+            const rate = parseFloat(inputs.triggerRate.value) || 0;
+            const s2CostPer = parseFloat(inputs.stage2Cost.value) || 0;
+            const s3CostPer = parseFloat(inputs.stage3Cost.value) || 0;
+
+            // Calculations
+            const totalInvs = (basic * 100) + (pro * 300);
+            
+            // Stage 2 applies to ALL invoices
+            const s2TotalCost = totalInvs * s2CostPer;
+            
+            // Stage 3 applies only to triggered invoices
+            const s3Invs = totalInvs * (rate / 100);
+            const s3TotalCost = s3Invs * s3CostPer;
+
+            const totalMonthly = s2TotalCost + s3TotalCost;
+
+            // Update Text Outputs
+            outputs.triggerRateDisplay.innerText = `${rate}%`;
+            outputs.totalInvoices.innerText = formatNum(totalInvs);
+            outputs.totalCost.innerText = formatMoney(totalMonthly);
+
+            outputs.stage2Cost.innerText = formatMoney(s2TotalCost);
+            outputs.stage2Volume.innerText = `Processed: ${formatNum(totalInvs)} invoices (100%)`;
+            
+            outputs.stage3Cost.innerText = formatMoney(s3TotalCost);
+            outputs.stage3Volume.innerText = `Processed: ${formatNum(s3Invs)} invoices (${rate}%)`;
+
+            // Update Visual Bars
+            let maxCost = Math.max(s2TotalCost, s3TotalCost);
+            if (maxCost === 0) maxCost = 1; // Prevent divide by zero
+
+            // Calculate widths relative to the highest cost to visually compare them
+            const s2Width = (s2TotalCost / maxCost) * 100;
+            const s3Width = (s3TotalCost / maxCost) * 100;
+
+            outputs.stage2Bar.style.width = `${s2Width}%`;
+            outputs.stage3Bar.style.width = `${s3Width}%`;
+        };
+
+        // Attach Event Listeners to all inputs
+        Object.values(inputs).forEach(input => {
+            input.addEventListener('input', calculateCosts);
+        });
+
+        // Initial Calculation
+        calculateCosts();
+    </script>
+</body>
+</html>
